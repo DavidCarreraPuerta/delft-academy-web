@@ -16,7 +16,6 @@ const navItems = [
   { label: "Home", href: "/" },
   { label: "Admission Prep", href: "/bsc-admissions" },
   { label: "First Year (BSA)", href: "/first-year" },
-  { label: "MSc Excellence", href: "/msc-bridge" },
 ];
 
 export function TopNavbar() {
