@@ -19,9 +19,11 @@ export function MainLayout({ children, showSidebar = true }: MainLayoutProps) {
     const pageTitles: Record<string, string> = {
       "/": "Delft Engineering Academy | TU Delft Aerospace Exams Prep",
       "/bsc-admissions": "Admission Prep | TU Delft Aerospace Selection Exam",
+      "/syllabus": "Exam Syllabus | TU Delft Aerospace Preparation",
+      "/exam-exercises": "Exam Exercises | TU Delft Aerospace Preparation",
+      "/proctortrack": "Proctortrack Simulator | TU Delft Aerospace Selection Exam",
       "/first-year": "First Year & BSA Tracker | Delft Engineering Academy",
       "/auth": "Login | Delft Engineering Academy",
-      "/msc-bridge": "MSc Bridge | Delft Engineering Academy",
       "/faq": "FAQ | Delft Engineering Academy",
       "/resources": "Resources | Delft Engineering Academy",
     };

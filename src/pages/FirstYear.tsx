@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useStudentStatus } from "@/hooks/useStudentStatus";
 import { BookingCalendar } from "@/components/booking/BookingCalendar";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -183,25 +184,9 @@ const BSATracker = ({ forceShowButton = false, isEnrolled = false }) => {
 };
 
 export default function FirstYear() {
-  const [session, setSession] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [isEnrolled, setIsEnrolled] = useState(false);
+  const { userId, isLoading, isActive, activeProgramme, enrolPath } = useStudentStatus();
+  const isEnrolled = activeProgramme === "bsc-year-1";
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const checkAccess = async () => {
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      setSession(currentSession);
-      if (currentSession) {
-        const { data: profile } = await supabase.from('profiles').select('enrollment_status, target_programme').eq('user_id', currentSession.user.id).single();
-        if (profile && profile.enrollment_status === 'active' && profile.target_programme === 'bsc-year-1') {
-          setIsEnrolled(true);
-        }
-      }
-      setLoading(false);
-    };
-    checkAccess();
-  }, []);
 
   return (
     <MainLayout>
@@ -224,7 +209,7 @@ export default function FirstYear() {
                 Securing the BSA is just the first step. We accompany you to master Aerospace and achieve the 8.5 GPA required for the Honours Programme.
             </p>
 
-            <div className="bg-slate-900 rounded-[2.5rem] p-8 max-w-3xl w-full text-left flex flex-col md:flex-row items-center gap-8 mb-12 border border-slate-800 shadow-2xl relative group overflow-hidden transition-all hover:border-orange-500/30">
+            <div className="bg-slate-900 rounded-[2.5rem] p-8 max-w-3xl w-full text-left flex flex-col md:flex-row items-center gap-8 border border-slate-800 shadow-2xl relative group overflow-hidden transition-all hover:border-orange-500/30">
                 <div className="absolute top-0 right-0 p-4 opacity-5">
                     <Trophy className="w-32 h-32 text-white" />
                 </div>
@@ -242,7 +227,9 @@ export default function FirstYear() {
                 </Button>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-6">
+            {/* Active students of another programme get no button: it would lead to the free consultation */}
+            {!isLoading && (isEnrolled || !isActive) && (
+            <div className="flex flex-col sm:flex-row items-center gap-6 mt-12">
                 {isEnrolled ? (
                   <Dialog>
                     <DialogTrigger asChild>
@@ -257,13 +244,13 @@ export default function FirstYear() {
                   </Dialog>
                 ) : (
                   <Button 
-                    onClick={() => navigate(session ? "/free-consultation" : "/auth")} 
+                    onClick={() => navigate(enrolPath)}
                     className={cn(
                       "px-12 h-16 rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center gap-3 transition-all hover:scale-105 active:scale-95",
-                      session ? "bg-slate-900 text-white border-2 border-orange-500/50" : "bg-slate-900 text-white"
+                      userId ? "bg-slate-900 text-white border-2 border-orange-500/50" : "bg-slate-900 text-white"
                     )}
                   >
-                    {session ? (
+                    {userId ? (
                       <>
                         <Lock className="w-5 h-5 text-orange-500" />
                         Enrol to Unlock Training
@@ -272,9 +259,10 @@ export default function FirstYear() {
                   </Button>
                 )}
             </div>
+            )}
         </header>
 
-        {loading ? (
+        {isLoading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-6">
             <Loader2 className="w-12 h-12 text-orange-500 animate-spin" />
             <div className="font-black text-slate-300 uppercase italic tracking-widest">Initialising Tracker...</div>

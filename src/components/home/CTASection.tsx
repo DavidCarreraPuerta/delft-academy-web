@@ -3,8 +3,12 @@
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Calendar } from "lucide-react";
+import { useStudentStatus } from "@/hooks/useStudentStatus";
 
 export function CTASection() {
+  const { isLoading, isActive, enrolPath } = useStudentStatus();
+  if (isLoading || isActive) return null;
+
   return (
     <section className="py-24 px-4 bg-white">
       <div className="max-w-6xl mx-auto bg-slate-900 rounded-[3.5rem] py-16 md:py-24 px-8 relative overflow-hidden shadow-[0_32px_64px_-15px_rgba(15,23,42,0.3)]">
@@ -30,7 +34,7 @@ export function CTASection() {
               className="bg-orange-500 hover:bg-orange-600 text-white font-black py-8 px-12 rounded-2xl text-xl uppercase tracking-tight transition-all hover:scale-105 shadow-xl shadow-orange-500/20"
               asChild
             >
-              <Link to="/auth" className="flex items-center gap-4">
+              <Link to={enrolPath}className="flex items-center gap-4">
                 <Calendar className="h-7 w-7" />
                 Book Free Consultation
               </Link>

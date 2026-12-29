@@ -1,22 +1,20 @@
 import React from 'react';
-import { ShieldCheck, Timer, Video, Calculator, ChevronRight, Play, AlertTriangle, BatteryWarning } from "lucide-react";
+import { format } from "date-fns";
+import { ShieldCheck, Timer, Video, Calculator, Lock, Play, BatteryWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "react-router-dom";
+import { nextExamDate } from "@/lib/examDate";
 
 interface ProctorSimulatorIntroProps {
-  isEnrolled?: boolean;
+  /** Whether the visitor may open the simulator; "loading" while that is not known yet. */
+  access: "loading" | "locked" | "open";
+  enrolLabel: string;
+  enrolPath: string;
 }
 
-export const ProctorSimulatorIntro = ({ isEnrolled = false }: ProctorSimulatorIntroProps) => {
+export const ProctorSimulatorIntro = ({ access, enrolLabel, enrolPath }: ProctorSimulatorIntroProps) => {
   const navigate = useNavigate();
-
-  const handleAction = () => {
-    if (isEnrolled) {
-      navigate('/simulator');
-    } else {
-      navigate('/auth');
-    }
-  };
 
   return (
     <section className="py-20 bg-slate-50 border-y border-slate-200 overflow-hidden">
@@ -28,10 +26,10 @@ export const ProctorSimulatorIntro = ({ isEnrolled = false }: ProctorSimulatorIn
               Proctortrack <span className="text-orange-600">Simulator</span>
             </h2>
             <p className="text-slate-500 font-bold uppercase text-sm tracking-widest mt-4">
-              Mission Briefing for the 11th of March
+              Mission Briefing for the {format(nextExamDate(new Date()), "do 'of' MMMM")}
             </p>
           </div>
-          {isEnrolled && (
+          {access === "open" && (
             <div className="bg-green-50 p-4 rounded-2xl border border-green-100">
               <p className="text-[10px] font-black uppercase italic text-green-600 flex items-center gap-2">
                 <ShieldCheck className="w-3 h-3" /> Full Access Granted
@@ -90,14 +88,33 @@ export const ProctorSimulatorIntro = ({ isEnrolled = false }: ProctorSimulatorIn
             <FeatureCard icon={<BatteryWarning className="w-5 h-5" />} title="Disable Standby Mode" desc="Ensure your PC doesn't enter sleep mode. System standby during the test will result in immediate session termination." />
 
             <div className="pt-6">
-            <Button
-  onClick={() => navigate('/simulator')}
-  size="lg"
-  className="w-full py-8 rounded-2xl font-black text-xs uppercase italic transition-all shadow-xl flex items-center justify-center gap-3 bg-orange-600 hover:bg-orange-700 text-white"
->
-  <Play className="w-4 h-4 fill-current" /> 
-  Launch Simulator Now
-</Button>
+              {access === "loading" && (
+                <Skeleton role="status" aria-label="Checking your access" className="h-16 w-full rounded-2xl" />
+              )}
+              {access === "open" && (
+                <Button
+                  onClick={() => navigate('/simulator')}
+                  size="lg"
+                  className="w-full py-8 rounded-2xl font-black text-xs uppercase italic transition-all shadow-xl flex items-center justify-center gap-3 bg-orange-600 hover:bg-orange-700 text-white"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  Launch Simulator Now
+                </Button>
+              )}
+              {access === "locked" && (
+                <div className="space-y-4 rounded-3xl border border-slate-200 bg-slate-100 p-6 text-center">
+                  <p className="flex items-center justify-center gap-2 text-sm font-black uppercase italic text-slate-700">
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    The simulator is for enrolled students
+                  </p>
+                  <Button
+                    onClick={() => navigate(enrolPath)}
+                    className="h-14 w-full rounded-2xl bg-slate-900 font-black uppercase tracking-widest text-white"
+                  >
+                    {enrolLabel}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>

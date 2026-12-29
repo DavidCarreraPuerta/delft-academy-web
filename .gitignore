@@ -7,6 +7,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Private: invoices with bank details and student names. Never commit.
+/invoice/
+
 node_modules
 dist
 dist-ssr

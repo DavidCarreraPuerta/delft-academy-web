@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { MaterialsVault } from "@/components/enrollment/MaterialsVault";
-import { SimulatorRoom } from "@/components/enrollment/SimulatorRoom";
+import { SimulatorRoute } from "@/pages/SimulatorRoute";
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
@@ -38,8 +38,8 @@ export default function StudentDashboard() {
     <MainLayout>
       <div className="container mx-auto px-6 py-10">
         {/* LÓGICA DE SECCIONES */}
-        {isStudentActive && sectionRequested === 'simulator' ? (
-          <SimulatorRoom />
+        {sectionRequested === 'simulator' ? (
+          <SimulatorRoute />
         ) : isStudentActive && sectionRequested === 'materials' ? (
           <MaterialsVault profile={profile} />
         ) : isStudentActive ? (

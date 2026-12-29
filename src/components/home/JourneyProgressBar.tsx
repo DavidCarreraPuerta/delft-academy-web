@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Rocket, Shield, GraduationCap, Users } from "lucide-react";
+import { Rocket, Shield, GraduationCap } from "lucide-react";
 
 const journeySteps = [
   { id: "applicant", label: "Applicant", icon: Rocket, description: "Admission Prep" },
   { id: "first-year", label: "1st Year", icon: Shield, description: "BSc Launchpad" },
   { id: "master", label: "Master", icon: GraduationCap, description: "MSc Excellence" },
-  { id: "tutor", label: "Tutor", icon: Users, description: "Join the Legacy" },
 ];
 
 export function JourneyProgressBar() {
@@ -25,16 +24,16 @@ export function JourneyProgressBar() {
         </div>
 
         <div className="max-w-4xl mx-auto relative px-4">
-          {/* Línea de conexión de fondo */}
-          <div className="absolute top-10 left-0 right-0 h-1 bg-slate-100 hidden sm:block rounded-full" />
-          
-          {/* Línea de progreso activa */}
-          <div
-            className="absolute top-10 left-0 h-1 bg-orange-500 transition-all duration-700 hidden sm:block rounded-full shadow-[0_0_15px_rgba(249,115,22,0.3)]"
-            style={{ width: `${(activeStep / (journeySteps.length - 1)) * 100}%` }}
-          />
+          {/* Línea de conexión de fondo (del centro del primer paso al centro del último) */}
+          <div className="absolute top-10 left-[16.667%] right-[16.667%] h-1 bg-slate-100 hidden sm:block rounded-full">
+            {/* Línea de progreso activa */}
+            <div
+              className="h-full bg-orange-500 transition-all duration-700 rounded-full shadow-[0_0_15px_rgba(249,115,22,0.3)]"
+              style={{ width: `${(activeStep / (journeySteps.length - 1)) * 100}%` }}
+            />
+          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-0 relative">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-0 relative">
             {journeySteps.map((step, index) => {
               const Icon = step.icon;
               const isActive = index <= activeStep;

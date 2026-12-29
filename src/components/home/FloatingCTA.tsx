@@ -1,10 +1,14 @@
 import { Link } from "react-router-dom";
 import { Calendar } from "lucide-react";
+import { useStudentStatus } from "@/hooks/useStudentStatus";
 
 export function FloatingCTA() {
+  const { isLoading, isActive, enrolPath } = useStudentStatus();
+  if (isLoading || isActive) return null;
+
   return (
     <div className="fixed bottom-12 right-8 z-50">
-      <Link to="/auth">
+      <Link to={enrolPath}>
         <button
           className="h-14 px-7 rounded-full bg-orange-500 text-white shadow-[0_10px_40px_-10px_rgba(249,115,22,0.5)] hover:bg-orange-600 hover:scale-105 transition-all flex items-center gap-3 font-black border-4 border-white relative group"
         >

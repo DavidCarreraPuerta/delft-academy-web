@@ -1,240 +1,346 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
-import { supabase } from "@/lib/supabase"; 
-import { Card, CardContent } from "@/components/ui/card";
-import { 
-  Lock, BookOpen, ShieldAlert, MousePointer2, 
-  Maximize, Minimize, Loader2, ChevronDown 
-} from "lucide-react";
-// AÑADIDOS PARA FEEDBACK
+import { useState, type ReactNode } from "react";
+import * as AccordionPrimitive from "@radix-ui/react-accordion";
+import { BookOpen, ChevronDown, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { ResourceFeedback } from "@/components/ResourceFeedback";
+import { useMaterials } from "@/hooks/useMaterials";
+import { opensOnSite, useOpenStudentFile } from "@/hooks/useOpenStudentFile";
+import { useSessionUserId } from "@/hooks/useSessionUserId";
+import { useStudentFiles } from "@/hooks/useStudentFiles";
+import { supabase } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import type { HandInKind } from "@/lib/homework";
+import {
+  ALL_TYPES,
+  groupMaterials,
+  isUnlocked,
+  splitClassFiles,
+  TYPE_LABELS,
+  type Material,
+  type MaterialFile,
+  type MaterialType,
+} from "@/lib/materials";
+import { correctedKindOf, findClassFile, type StudentFile } from "@/lib/studentFiles";
+import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion";
+import { QueryError } from "@/components/classes/QueryError";
+import { ClassResources, type PersonalFilesStatus } from "./ClassResources";
+import { PdfViewer } from "./PdfViewer";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+export type MaterialsView = "all" | "syllabus" | "exercises";
 
-interface Material {
-  material_id: string;
-  title: string;
-  url: string;
-  subject?: string;
+interface ViewSettings {
+  heading: string;
+  /** Last part of the heading, in orange. */
+  accent: string;
+  types: MaterialType[];
+  /** Files with an unrecognised material_id are listed under "Other". */
+  showsOther: boolean;
+  /** Shows tiles for each class instead of a plain list: the types with a tile, and what can be handed in. */
+  tiles?: { types: MaterialType[]; handIn: HandInKind };
 }
 
-export const MaterialsVault = ({ profile }: { profile?: any }) => {
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [activePdf, setActivePdf] = useState<string | null>(null);
-  const [numPages, setNumPages] = useState<number | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const { data } = await supabase.from('materials').select('*').order('material_id');
-        setMaterials(data || []);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, []);
-
-  const hasAccess = (materialId: string) => {
-    // Si no hay perfil o no hay materiales desbloqueados, acceso denegado pero sin error
-    if (!profile || !profile.unlocked_materials) return false;
-    
-    const raw = profile.unlocked_materials;
-    const unlocked = Array.isArray(raw) ? raw.map(String) : String(raw).replace(/[\[\]"']/g, '').split(',').map(s => s.trim());
-    return unlocked.includes(String(materialId).trim());
-  };
-
-  const toggleFullScreen = () => {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().then(() => setIsFullscreen(true));
-    } else {
-      document.exitFullscreen();
-      setIsFullscreen(false);
-    }
-  };
-// Función para obtener la llave segura de Supabase
-const handleOpenPdf = async (itemUrl: string) => {
-  try {
-    // Extraemos el nombre del archivo de la ruta (ej: "materials/tema1.pdf" -> "tema1.pdf")
-    const fileName = itemUrl.split('/').pop();
-    if (!fileName) return;
-
-    const { data, error } = await supabase.storage
-      .from('materials')
-      .createSignedUrl(fileName, 60);
-
-    if (error) {
-      console.error("Storage error:", error);
-      toast.error("Error accessing the secure vault");
-      return;
-    }
-
-    setActivePdf(data.signedUrl);
-  } catch (err) {
-    console.error("Error:", err);
-    toast.error("Connection failed");
-  }
+const VIEWS: Record<MaterialsView, ViewSettings> = {
+  all: { heading: "Syllabus Summaries", accent: "& Exam Exercises", types: ALL_TYPES, showsOther: true },
+  syllabus: {
+    heading: "Syllabus Summaries, Class Notes",
+    accent: "& Homework",
+    types: ["L", "N", "H"],
+    showsOther: true,
+    tiles: { types: ["L", "N", "H"], handIn: "homework" },
+  },
+  exercises: {
+    heading: "Exam",
+    accent: "Exercises",
+    types: ["E", "T"],
+    showsOther: false,
+    tiles: { types: ["E"], handIn: "exercises" },
+  },
 };
-  if (loading) return (
-    <div className="flex h-64 items-center justify-center font-black text-orange-500 animate-pulse uppercase tracking-widest text-xs">
-      <Loader2 className="w-6 h-6 animate-spin mr-3" /> Initializing Vault...
-    </div>
+
+interface MaterialsVaultProps {
+  profile?: { unlocked_materials?: unknown } | null;
+  view?: MaterialsView;
+}
+
+// Si no hay perfil o no hay materiales desbloqueados, acceso denegado pero sin error
+const hasAccess = (profile: MaterialsVaultProps["profile"], materialId: string) =>
+  isUnlocked(profile?.unlocked_materials, materialId);
+
+const countFiles = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
+
+const FILE_BUTTON =
+  "flex min-h-12 w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-left text-base text-slate-900 transition-colors hover:border-orange-500 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500";
+
+interface DropdownTriggerProps {
+  heading: "h3" | "h4";
+  className: string;
+  children: ReactNode;
+}
+
+/** Like AccordionTrigger, but with a heading level that fits the nesting. */
+const DropdownTrigger = ({ heading: Heading, className, children }: DropdownTriggerProps) => (
+  <AccordionPrimitive.Header asChild>
+    <Heading className="flex">
+      <AccordionPrimitive.Trigger
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3 px-4 text-left transition-colors sm:px-6",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500",
+          "[&[data-state=open]>svg]:rotate-180",
+          className,
+        )}
+      >
+        {children}
+        <ChevronDown className="h-5 w-5 shrink-0 text-orange-500 transition-transform duration-200" aria-hidden="true" />
+      </AccordionPrimitive.Trigger>
+    </Heading>
+  </AccordionPrimitive.Header>
+);
+
+const SubjectBar = ({ name, fileCount, children }: { name: string; fileCount: number; children: ReactNode }) => (
+  <AccordionItem value={name} className="overflow-hidden rounded-xl border-none bg-white shadow-md">
+    <DropdownTrigger heading="h3" className="border-b-2 border-orange-500 bg-slate-900 py-4 text-white hover:bg-slate-800">
+      <span className="min-w-0 flex-1 text-base font-black uppercase italic tracking-wide sm:text-lg">{name}</span>{" "}
+      <span className="shrink-0 rounded-full bg-orange-700 px-3 py-1 text-xs font-bold">{countFiles(fileCount)}</span>
+    </DropdownTrigger>
+    <AccordionContent className="p-0">{children}</AccordionContent>
+  </AccordionItem>
+);
+
+const ClassTitle = ({ code, name }: { code?: string; name: string }) => (
+  <>
+    {code && <span className="mr-2 font-black text-orange-700">{code}</span>}{" "}
+    {name}
+  </>
+);
+
+/** The files that the admin uploaded for this student outside any class. */
+const YourFiles = ({ files, onOpen }: { files: StudentFile[]; onOpen: (file: StudentFile, name: string) => void }) => (
+  <section aria-labelledby="your-files-heading" className="overflow-hidden rounded-xl bg-white shadow-md">
+    <h3
+      id="your-files-heading"
+      className="border-b-2 border-orange-500 px-4 py-4 text-base font-black uppercase italic tracking-wide text-slate-900 sm:px-6 sm:text-lg"
+    >
+      Your files
+    </h3>
+    <ul className="space-y-2 bg-slate-50 p-3 sm:px-6 sm:py-4">
+      {files.map((file) => (
+        <li key={file.id}>
+          <button type="button" onClick={() => onOpen(file, file.title)} className={FILE_BUTTON}>
+            <BookOpen className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
+            <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{file.title}</span>{" "}
+            <span className="shrink-0 text-sm font-bold text-orange-700">{opensOnSite(file) ? "Open" : "Download"}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+const ClassRow = ({ code, name, children, fileCount, emptyText = "Coming soon" }: {
+  code?: string;
+  name: string;
+  fileCount: number;
+  /** Shown when there are no files. */
+  emptyText?: string;
+  children: ReactNode;
+}) => (
+  <AccordionItem value={code ?? name} className="border-slate-200 last:border-b-0">
+    <DropdownTrigger heading="h4" className="py-4 text-slate-900 hover:bg-orange-50">
+      <span className="min-w-0 flex-1 text-base font-bold"><ClassTitle code={code} name={name} /></span>{" "}
+      <span className="shrink-0 text-sm font-medium text-slate-600">
+        {fileCount > 0 ? countFiles(fileCount) : emptyText}
+      </span>
+    </DropdownTrigger>
+    <AccordionContent className="p-0">{children}</AccordionContent>
+  </AccordionItem>
+);
+
+export const MaterialsVault = ({ profile, view = "all" }: MaterialsVaultProps) => {
+  const [activePdf, setActivePdf] = useState<string | null>(null);
+  const { heading, accent, types, showsOther, tiles } = VIEWS[view];
+
+  const { data: materials, isError, refetch } = useMaterials();
+
+  // Loaded once and shared by all classes. The dashboard has no place for personal files.
+  const userId = useSessionUserId();
+  const ownFiles = useStudentFiles(tiles ? userId : null);
+  const personalFiles = tiles && ownFiles.data ? ownFiles.data : [];
+  const otherFiles = view === "syllabus" ? personalFiles.filter(({ kind }) => kind === "other") : [];
+  const personalStatus: PersonalFilesStatus =
+    !tiles || userId === null || ownFiles.data ? "ready" : ownFiles.isError ? "failed" : "loading";
+  const { openFile, pdfUrl, closePdf } = useOpenStudentFile();
+
+  /** The student's own files that this page shows in a class. */
+  const personalFilesOf = (classCode: string) => ({
+    notes: tiles?.types.includes("N") ? findClassFile(personalFiles, "notes", classCode) : undefined,
+    corrections: tiles ? findClassFile(personalFiles, correctedKindOf(tiles.handIn), classCode) : undefined,
+  });
+  const countPersonal = (classCode: string) => Object.values(personalFilesOf(classCode)).filter(Boolean).length;
+
+  // Función para obtener la llave segura de Supabase
+  const handleOpenPdf = async (itemUrl: string | null) => {
+    try {
+      // Extraemos el nombre del archivo de la ruta (ej: "materials/tema1.pdf" -> "tema1.pdf")
+      const fileName = itemUrl?.split('/').pop();
+      if (!fileName) throw new Error("The material has no file address");
+
+      const { data, error } = await supabase.storage
+        .from('materials')
+        .createSignedUrl(fileName, 60);
+      if (error) throw error;
+
+      setActivePdf(data.signedUrl);
+    } catch (err) {
+      console.error("Could not open the file:", err);
+      // Storage gives the same kind of answer for a refused file and a missing one.
+      toast.error("This file could not be opened", {
+        description: "You may not have access to it yet. If you should, check your connection and try again, or contact your tutor.",
+      });
+    }
+  };
+
+  const renderFiles = (files: MaterialFile[]) => (
+    <ul className="space-y-2 bg-slate-50 p-3 sm:px-6 sm:py-4">
+      {files.map(({ material, label }) => (
+        <li key={material.material_id}>
+          {hasAccess(profile, material.material_id) ? (
+            <button
+              type="button"
+              onClick={() => handleOpenPdf(material.url)}
+              className={FILE_BUTTON}
+            >
+              <BookOpen className="h-5 w-5 shrink-0 text-orange-500" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words font-semibold">{label}</span>{" "}
+              <span className="shrink-0 text-sm font-bold text-orange-700">Open</span>
+            </button>
+          ) : (
+            <div className="flex min-h-12 items-center gap-3 rounded-lg border border-slate-200 bg-slate-100 px-4 py-2 text-base text-slate-600">
+              <Lock className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words font-semibold">{label}</span>{" "}
+              <span className="shrink-0 text-sm font-bold">Locked</span>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 
-  const subjects = ['Maths', 'Physics', 'Aerospace Engineering'];
+  const renderTiles = (classCode: string, files: MaterialFile[]) => {
+    const { notes, corrections } = personalFilesOf(classCode);
+    // The student's own notes take the tile, so the shared ones go below.
+    const { main, extra } = notes
+      ? splitClassFiles(
+          files.map((file) => (file.label === TYPE_LABELS.N ? { ...file, label: "Class notes (shared)" } : file)),
+          tiles.types.filter((type) => type !== "N"),
+        )
+      : splitClassFiles(files, tiles.types);
+    return (
+      <>
+        <ClassResources
+          classCode={classCode}
+          kind={tiles.handIn}
+          files={main}
+          hasAccess={(materialId) => hasAccess(profile, materialId)}
+          onOpen={handleOpenPdf}
+          personalStatus={personalStatus}
+          notes={notes}
+          corrections={corrections}
+          onOpenPersonal={openFile}
+        />
+        {extra.length > 0 && renderFiles(extra)}
+      </>
+    );
+  };
+
+  const renderBars = (loaded: Material[]) => {
+    const { subjects, other } = groupMaterials(loaded, types, showsOther);
+    return (
+      <Accordion type="multiple" className="space-y-4">
+        {subjects.map((subject) => (
+          <SubjectBar
+            key={subject.name}
+            name={subject.name}
+            fileCount={subject.classes.reduce((sum, { code }) => sum + countPersonal(code), subject.fileCount)}
+          >
+            <Accordion type="multiple">
+              {subject.classes.map(({ code, name, files }) =>
+                tiles || files.length > 0 ? (
+                  <ClassRow
+                    key={code}
+                    code={code}
+                    name={name}
+                    fileCount={files.length + countPersonal(code)}
+                    emptyText={personalStatus === "ready" ? undefined : ""}
+                  >
+                    {tiles ? renderTiles(code, files) : renderFiles(files)}
+                  </ClassRow>
+                ) : (
+                  // Nothing to open yet, so this row is not a dropdown
+                  <div
+                    key={code}
+                    className="flex items-center gap-3 border-b border-slate-200 px-4 py-4 last:border-b-0 sm:px-6"
+                  >
+                    <h4 className="min-w-0 flex-1 text-base font-bold text-slate-600">
+                      <ClassTitle code={code} name={name} />
+                    </h4>
+                    <span className="shrink-0 text-sm font-medium text-slate-600">Coming soon</span>
+                  </div>
+                ),
+              )}
+              {subject.other.length > 0 && (
+                <ClassRow name="Other" fileCount={subject.other.length}>
+                  {renderFiles(subject.other)}
+                </ClassRow>
+              )}
+            </Accordion>
+          </SubjectBar>
+        ))}
+        {other.length > 0 && (
+          <SubjectBar name="Other" fileCount={other.length}>
+            {renderFiles(other)}
+          </SubjectBar>
+        )}
+      </Accordion>
+    );
+  };
 
   return (
-    <div className="space-y-6 pb-12 max-w-[1600px] mx-auto px-2">
+    <div className="space-y-6 pb-12 max-w-[1600px] mx-auto sm:px-2">
       <style dangerouslySetInnerHTML={{ __html: `@media print { body { display: none !important; } }` }} />
 
-      {/* 1. TÍTULO ACTUALIZADO Y COMPACTO */}
       <div className="flex flex-col border-l-4 border-orange-500 pl-4 mt-4">
-        <h2 className="text-3xl font-black text-slate-900 uppercase italic tracking-tighter leading-none">
-          Syllabus Summaries <span className="text-orange-500">& Exam Exercises</span>
+        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter leading-none">
+          {heading} <span className="text-orange-500">{accent}</span>
         </h2>
         {/* Aviso estratégico para usuarios no logueados */}
         {!profile && (
-          <p className="text-[10px] font-bold text-orange-600 uppercase tracking-[0.2em] mt-2 animate-pulse">
+          <p className="text-sm font-bold text-orange-700 mt-2">
             🔒 Public Preview: Enroll in the program to unlock full access to all materials.
           </p>
         )}
       </div>
 
-      {/* 2. GRID COMPACTADO */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {subjects.map((subjectName) => (
-          <div key={subjectName} className="flex flex-col gap-3">
-            {/* Header de asignatura más pequeño */}
-            <div className="bg-slate-900 p-3 rounded-xl flex items-center justify-between border-b-2 border-orange-500 shadow-lg">
-              <h3 className="text-white font-black uppercase italic text-[11px] tracking-wider">{subjectName}</h3>
-              <span className="text-[9px] font-black bg-orange-600 text-white px-2 py-0.5 rounded-full">
-                {materials.filter(m => m.subject?.trim() === subjectName).length}
-              </span>
-            </div>
-            
-            <div className="flex flex-col gap-2">
-              {materials.filter(m => m.subject?.trim() === subjectName).map((item) => {
-                const unlocked = hasAccess(item.material_id);
-                return (
-                  <Card 
-                    key={item.material_id}
-                    className={`group rounded-xl border-none shadow-sm transition-all duration-200 ${unlocked ? 'bg-white hover:bg-orange-50 cursor-pointer' : 'bg-slate-50 opacity-60'}`}
-                    onClick={() => unlocked && handleOpenPdf(item.url)}
-                  >
-                    <CardContent className="p-3">
-                      <div className="flex justify-between items-center mb-1">
-                        {unlocked ? <BookOpen className="w-4 h-4 text-orange-500" /> : <Lock className="w-4 h-4 text-slate-300" />}
-                        <span className="text-[8px] font-black text-slate-300 uppercase italic">{item.material_id}</span>
-                      </div>
-                      <h4 className="text-[11px] font-black text-slate-800 uppercase italic leading-tight group-hover:text-orange-600 transition-colors">
-                        {item.title}
-                      </h4>
-                      {unlocked && (
-                        <div className="mt-2 flex items-center gap-1 text-orange-500 font-black text-[8px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity">
-                          <MousePointer2 className="w-2 h-2" /> Open Now
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
+      {personalStatus === "failed" && (
+        <QueryError message="Your personal files could not be loaded." onRetry={() => void ownFiles.refetch()} />
+      )}
+      {otherFiles.length > 0 && <YourFiles files={otherFiles} onOpen={openFile} />}
 
-      {/* VISOR (Se mantiene idéntico porque ya es perfecto) */}
-      {activePdf && (
-        <div ref={containerRef} className="fixed inset-0 w-full h-full z-[999999] bg-[#1a1a1a] flex flex-col overflow-hidden">
-          <div className="h-16 w-full bg-slate-900 flex items-center justify-between px-8 z-[1001] border-b border-white/5 shrink-0">
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-orange-500 animate-pulse" />
-                <span className="text-[10px] font-black text-white uppercase tracking-widest italic text-xs">Delft Secure Vault</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button onClick={toggleFullScreen} className="bg-slate-800 hover:bg-white hover:text-slate-900 text-white px-4 py-2 rounded-lg text-[9px] font-black uppercase flex items-center gap-2 transition-all">
-                {isFullscreen ? <Minimize className="w-3 h-3" /> : <Maximize className="w-3 h-3" />} {isFullscreen ? "Exit" : "Fullscreen"}
-              </button>
-              <button 
-                onClick={() => { 
-                  if(document.fullscreenElement) document.exitFullscreen(); 
-                  
-                  // LÓGICA DE FEEDBACK AL CERRAR
-                  const today = new Date().toISOString().split('T')[0];
-                  const lastVote = localStorage.getItem('lastFeedback_material');
-                  
-                  if (lastVote !== today) {
-                    toast.custom((t) => (
-                      <div className="bg-white border-2 border-slate-100 shadow-2xl rounded-[2rem] p-6 w-[350px] animate-in slide-in-from-right-5 duration-500">
-                        <ResourceFeedback 
-  resourceId={activePdf ? activePdf.split('/').pop()?.split('?')[0] || "material" : "general-syllabus"} 
-  programmeId="bsc-aerospace" 
-  category="material" 
-/>
-                      </div>
-                    ), { duration: 15000, position: 'bottom-right' });
-                  }
-
-                  setActivePdf(null); 
-                }} 
-                className="bg-orange-600 text-white px-6 py-2 rounded-lg font-black uppercase text-[9px] hover:bg-white hover:text-orange-600 transition-all shadow-md"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-
-          <div 
-            className="flex-1 overflow-y-auto bg-slate-800 p-4 scroll-smooth"
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <div className="max-w-5xl mx-auto flex flex-col items-center gap-6 pb-20">
-              <Document
-                file={activePdf}
-                onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-                loading={
-                  <div className="flex flex-col items-center justify-center h-96 text-white gap-3">
-                    <Loader2 className="w-10 h-10 animate-spin text-orange-500" />
-                    <span className="text-[9px] font-black uppercase tracking-[0.2em]">Securing content...</span>
-                  </div>
-                }
-                className="flex flex-col gap-6"
-              >
-                {Array.from(new Array(numPages), (_, index) => (
-                  <div key={`page_${index + 1}`} className="relative shadow-2xl bg-white select-none">
-                    <Page 
-                      pageNumber={index + 1} 
-                      renderTextLayer={false} 
-                      renderAnnotationLayer={false}
-                      width={Math.min(window.innerWidth * 0.95, 1000)}
-                    />
-                    <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center overflow-hidden opacity-[0.04]">
-                        <p className="text-[60px] md:text-[80px] font-black uppercase rotate-[-30deg] text-slate-900 text-center leading-none">
-                          DELFT ENGINEERING <br/> ACADEMY
-                        </p>
-                    </div>
-                  </div>
-                ))}
-              </Document>
-              {numPages && (
-                <div className="py-10 text-white/20 font-black uppercase text-[8px] tracking-[0.5em] flex items-center gap-2">
-                   <ChevronDown className="w-4 h-4 animate-bounce" /> Document End
-                </div>
-              )}
-            </div>
-          </div>
+      {materials ? (
+        renderBars(materials)
+      ) : isError ? (
+        <QueryError message="The study materials could not be loaded." onRetry={() => refetch()} />
+      ) : (
+        <div
+          role="status"
+          className="flex h-64 items-center justify-center font-black text-orange-700 uppercase tracking-widest text-sm"
+        >
+          <Loader2 className="w-6 h-6 animate-spin mr-3" aria-hidden="true" /> Initializing Vault...
         </div>
       )}
+
+      {activePdf && <PdfViewer url={activePdf} onClose={() => setActivePdf(null)} />}
+      {pdfUrl && <PdfViewer url={pdfUrl} onClose={closePdf} asksFeedback={false} />}
     </div>
   );
 };

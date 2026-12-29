@@ -1,0 +1,50 @@
+.class-calendar {
+  --fc-border-color: #e2e8f0;
+  --fc-today-bg-color: #f8fafc;
+  --fc-now-indicator-color: #f97316;
+  --fc-button-bg-color: #0f172a;
+  --fc-button-border-color: #0f172a;
+  --fc-button-hover-bg-color: #334155;
+  --fc-button-hover-border-color: #334155;
+  --fc-button-active-bg-color: #334155;
+  --fc-button-active-border-color: #334155;
+  font-size: 0.8125rem;
+}
+
+.class-calendar .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.class-calendar .fc-toolbar-title {
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.class-calendar .fc-timegrid-slot {
+  height: 2rem;
+}
+
+.class-calendar .fc-timegrid-event {
+  cursor: pointer;
+  border-width: 2px;
+  border-radius: 0.5rem;
+}
+
+.class-calendar .fc-timegrid-event:focus-visible {
+  outline: 3px solid #f97316;
+  outline-offset: 2px;
+}
+
+.class-calendar .class-event-pending {
+  --fc-event-text-color: #0f172a;
+  background-color: #ffedd5;
+  border: 2px dashed #c2410c;
+}
+
+.class-calendar .class-event-confirmed {
+  --fc-event-text-color: #ffffff;
+  background-color: #0f172a;
+  border-color: #0f172a;
+}

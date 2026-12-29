@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
 import {
@@ -9,19 +9,13 @@ import {
 } from "@/components/ui/accordion";
 import { HelpCircle, Sparkles, Banknote, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
+import { useStudentStatus } from "@/hooks/useStudentStatus";
 import { Button } from "@/components/ui/button";
 
 const FAQ = () => {
   const { hash } = useLocation();
   const navigate = useNavigate();
-  const [session, setSession] = useState<any>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-  }, []);
+  const { isLoading, isActive, enrolPath } = useStudentStatus();
 
   // Effect to handle smooth scrolling to #pricing
   useEffect(() => {
@@ -34,14 +28,6 @@ const FAQ = () => {
       }
     }
   }, [hash]);
-
-  const handleCTAClick = () => {
-    if (session) {
-      navigate("/free-consultation");
-    } else {
-      navigate("/auth");
-    }
-  };
 
   const faqSections = [
     {
@@ -74,7 +60,7 @@ const FAQ = () => {
         },
         {
           question: "How and when do I pay for my sessions?",
-          answer: "Transparency is key: payment is only made upon completion of the session. If a session is cancelled due to a justified reason, there is no cost to the student."
+          answer: "You pay for your classes at the end of each month. You can cancel for free up to 24 hours before a class. After that, the class is charged in full unless there is a justified reason, such as illness. In that case, please contact us."
         },
         {
           question: "What is the policy for missed sessions?",
@@ -152,7 +138,8 @@ const FAQ = () => {
             </div>
           ))}
 
-          {/* Final CTA - Now Fully Functional */}
+          {/* Final CTA, not for active students */}
+          {!isLoading && !isActive && (
           <div className="mt-20 p-12 bg-slate-900 rounded-[3rem] text-center relative overflow-hidden shadow-2xl border border-white/5">
              <div className="relative z-10">
                 <h3 className="text-3xl font-black text-white uppercase italic mb-4">Still have doubts?</h3>
@@ -160,7 +147,7 @@ const FAQ = () => {
                   Our Qualified Tutors are ready to build your custom path to TU Delft success.
                 </p>
                 <Button 
-                  onClick={handleCTAClick}
+                  onClick={() => navigate(enrolPath)}
                   className="bg-orange-600 hover:bg-orange-700 text-white font-black uppercase tracking-widest text-xs py-8 px-12 rounded-2xl shadow-xl shadow-orange-900/20 transition-all hover:scale-105 active:scale-95 group"
                 >
                   Book a Free Consultation Call
@@ -169,6 +156,7 @@ const FAQ = () => {
              </div>
              <Sparkles className="absolute top-[-20px] right-[-20px] h-48 w-48 text-white/5" />
           </div>
+          )}
         </div>
       </div>
     </MainLayout>

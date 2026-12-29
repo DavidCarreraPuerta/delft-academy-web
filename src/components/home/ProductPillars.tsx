@@ -48,7 +48,6 @@ const pillars = [
       { icon: FileText, label: "GRE Quantitative Prep" }, // 3
       { icon: FileText, label: "Motivation Letter Framework" }, // 4
     ],
-    link: "/msc-bridge",
     accent: "bg-[#00a6d6]",
   },
 ];
@@ -77,7 +76,11 @@ export function ProductPillars() {
             {pillars.map((pillar) => (
               <Card
                 key={pillar.id}
-                className="group relative overflow-hidden border-none bg-white/5 backdrop-blur-sm hover:bg-white transition-all duration-500 hover:-translate-y-2 rounded-[2rem]"
+                className={cn(
+                  "relative flex flex-col overflow-hidden border-none bg-white/5 backdrop-blur-sm rounded-[2rem]",
+                  // Sin link = tarjeta informativa: sin efectos hover
+                  pillar.link && "group hover:bg-white transition-all duration-500 hover:-translate-y-2"
+                )}
               >
                 <div className={cn("h-1.5 w-full", pillar.accent)} />
                 
@@ -95,10 +98,16 @@ export function ProductPillars() {
                   </p>
                 </CardHeader>
 
-                <CardContent className="pt-2 pb-8">
-                  <div className="flex flex-col gap-2 mb-8">
+                <CardContent className="pt-2 pb-8 flex grow flex-col">
+                  <div className={cn("flex grow flex-col gap-2", pillar.link && "mb-8")}>
                     {pillar.features.map((feature, i) => (
-                      <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/5 group-hover:bg-slate-50 transition-all border border-white/5 group-hover:border-slate-100">
+                      <div
+                        key={i}
+                        className={cn(
+                          "flex items-center gap-3 p-3 rounded-xl bg-white/5 group-hover:bg-slate-50 transition-all border border-white/5 group-hover:border-slate-100",
+                          !pillar.link && "grow"
+                        )}
+                      >
                         <feature.icon className="h-4 w-4 text-orange-500 flex-shrink-0" />
                         <span className="text-[10px] font-black text-white group-hover:text-slate-800 uppercase tracking-tight">
                           {feature.label}
@@ -107,15 +116,17 @@ export function ProductPillars() {
                     ))}
                   </div>
 
-                  <Button 
-                    variant="outline" 
-                    className="w-full h-12 border-2 border-orange-500 text-orange-500 hover:bg-orange-500 hover:text-white font-black rounded-xl uppercase tracking-widest text-[10px] transition-all" 
-                    asChild
-                  >
-                    <Link to={pillar.link} className="flex items-center justify-center gap-2">
-                      Explore Program <ChevronRight className="w-4 h-4" />
-                    </Link>
-                  </Button>
+                  {pillar.link && (
+                    <Button
+                      variant="outline"
+                      className="w-full h-12 border-2 border-orange-500 text-orange-500 hover:bg-orange-500 hover:text-white font-black rounded-xl uppercase tracking-widest text-[10px] transition-all"
+                      asChild
+                    >
+                      <Link to={pillar.link} className="flex items-center justify-center gap-2">
+                        Explore Program <ChevronRight className="w-4 h-4" />
+                      </Link>
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ))}

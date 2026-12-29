@@ -47,7 +47,7 @@ export const Footer = () => {
             <Link to="/syllabus" className="text-[9px] font-black text-slate-600 hover:text-[#00a6d6] uppercase tracking-widest transition-colors">
               Syllabus
             </Link>
-            <Link to="/simulator" className="text-[9px] font-black text-slate-600 hover:text-[#00a6d6] uppercase tracking-widest transition-colors">
+            <Link to="/proctortrack"className="text-[9px] font-black text-slate-600 hover:text-[#00a6d6] uppercase tracking-widest transition-colors">
               Proctortrack - Exam Simulation
             </Link>
           </div>

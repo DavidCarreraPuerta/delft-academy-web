@@ -1,11 +1,34 @@
 import { Link, useLocation } from "react-router-dom";
-import { BookOpen, Users, Building2, HelpCircle } from "lucide-react";
+import { BookOpen, Building2, HelpCircle, ShieldCheck, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAdminStatus } from "@/hooks/useAdminStatus";
+
+interface SidebarItem {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+  ariaLabel?: string;
+}
+
+const ITEMS: SidebarItem[] = [
+  { to: "/resources", icon: BookOpen, label: "Resources" },
+  { to: "/virtual-embassy", icon: Building2, label: "Virtual Embassy" },
+  { to: "/faq", icon: HelpCircle, label: "FAQ" },
+];
+
+const ADMIN_ITEM: SidebarItem = {
+  to: "/admin",
+  icon: ShieldCheck,
+  label: "Admin area",
+  ariaLabel: "Admin area",
+};
 
 export function Sidebar() {
   const location = useLocation();
-  const isActive = (path: string) => location.pathname === path;
+  const items = useAdminStatus() === "admin" ? [...ITEMS, ADMIN_ITEM] : ITEMS;
+  const isActive = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -13,16 +36,12 @@ export function Sidebar() {
         
         {/* Navegación de Iconos con margen superior aumentado (mt-24) */}
         <nav className="flex-1 px-2 space-y-4 mt-24">
-          {[
-            { to: "/resources", icon: BookOpen, label: "Resources" },
-            { to: "/talent-hub", icon: Users, label: "Talent Hub" },
-            { to: "/virtual-embassy", icon: Building2, label: "Virtual Embassy" },
-            { to: "/faq", icon: HelpCircle, label: "FAQ" },
-          ].map((item) => (
+          {items.map((item) => (
             <Tooltip key={item.to}>
               <TooltipTrigger asChild>
                 <Link 
-                  to={item.to} 
+                  to={item.to}
+                  aria-label={item.ariaLabel}
                   className={cn(
                     "flex items-center justify-center h-10 w-10 rounded-xl transition-all duration-200",
                     isActive(item.to) 

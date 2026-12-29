@@ -85,6 +85,279 @@ export type Database = {
           },
         ]
       }
+      class_availability: {
+        Row: {
+          created_at: string
+          end_time: string
+          id: string
+          start_time: string
+          weekday: number
+        }
+        Insert: {
+          created_at?: string
+          end_time: string
+          id?: string
+          start_time: string
+          weekday: number
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
+      class_email_status: {
+        Row: {
+          id: boolean
+          last_error: string | null
+          last_run_at: string | null
+          last_success_at: string | null
+        }
+        Insert: {
+          id?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          last_success_at?: string | null
+        }
+        Update: {
+          id?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          last_success_at?: string | null
+        }
+        Relationships: []
+      }
+      class_time_off: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          reason: string | null
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          reason?: string | null
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          reason?: string | null
+          starts_at?: string
+        }
+        Relationships: []
+      }
+      classes: {
+        Row: {
+          cancelled_by: string | null
+          charge_waived: boolean
+          created_at: string
+          ends_at: string
+          id: string
+          late_cancellation: boolean
+          meeting_link: string | null
+          notes: string | null
+          reply: string | null
+          starts_at: string
+          status: string
+          student_id: string
+          topic: string
+          updated_at: string
+          waive_reason: string | null
+        }
+        Insert: {
+          cancelled_by?: string | null
+          charge_waived?: boolean
+          created_at?: string
+          ends_at: string
+          id?: string
+          late_cancellation?: boolean
+          meeting_link?: string | null
+          notes?: string | null
+          reply?: string | null
+          starts_at: string
+          status?: string
+          student_id: string
+          topic: string
+          updated_at?: string
+          waive_reason?: string | null
+        }
+        Update: {
+          cancelled_by?: string | null
+          charge_waived?: boolean
+          created_at?: string
+          ends_at?: string
+          id?: string
+          late_cancellation?: boolean
+          meeting_link?: string | null
+          notes?: string | null
+          reply?: string | null
+          starts_at?: string
+          status?: string
+          student_id?: string
+          topic?: string
+          updated_at?: string
+          waive_reason?: string | null
+        }
+        Relationships: []
+      }
+      google_sync_status: {
+        Row: {
+          id: boolean
+          last_error: string | null
+          last_run_at: string | null
+          last_success_at: string | null
+        }
+        Insert: {
+          id?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          last_success_at?: string | null
+        }
+        Update: {
+          id?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          last_success_at?: string | null
+        }
+        Relationships: []
+      }
+      invoice_lines: {
+        Row: {
+          amount: number
+          class_id: string | null
+          description: string
+          hourly_rate: number | null
+          hours: number | null
+          id: string
+          invoice_id: string
+          line_date: string
+          position: number
+        }
+        Insert: {
+          amount: number
+          class_id?: string | null
+          description: string
+          hourly_rate?: number | null
+          hours?: number | null
+          id?: string
+          invoice_id: string
+          line_date: string
+          position: number
+        }
+        Update: {
+          amount?: number
+          class_id?: string | null
+          description?: string
+          hourly_rate?: number | null
+          hours?: number | null
+          id?: string
+          invoice_id?: string
+          line_date?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lines_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: true
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_settings: {
+        Row: {
+          account_name: string
+          bank_name: string
+          contact_email: string
+          iban: string
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          account_name: string
+          bank_name: string
+          contact_email: string
+          iban: string
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          bank_name?: string
+          contact_email?: string
+          iban?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invoices: {
+        Row: {
+          account_name: string
+          bank_name: string
+          billing_month: string
+          contact_email: string
+          created_at: string
+          currency: string
+          iban: string
+          id: string
+          invoice_date: string
+          number: string
+          student_id: string | null
+          student_name: string
+          total: number
+          voided_at: string | null
+        }
+        Insert: {
+          account_name: string
+          bank_name: string
+          billing_month: string
+          contact_email: string
+          created_at?: string
+          currency?: string
+          iban: string
+          id?: string
+          invoice_date: string
+          number: string
+          student_id?: string | null
+          student_name: string
+          total: number
+          voided_at?: string | null
+        }
+        Update: {
+          account_name?: string
+          bank_name?: string
+          billing_month?: string
+          contact_email?: string
+          created_at?: string
+          currency?: string
+          iban?: string
+          id?: string
+          invoice_date?: string
+          number?: string
+          student_id?: string | null
+          student_name?: string
+          total?: number
+          voided_at?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -92,10 +365,13 @@ export type Database = {
           created_at: string
           email: string
           enrolled_program: string | null
+          enrollment_status: string | null
           first_name: string | null
           id: string
           last_name: string | null
           phone: string | null
+          target_programme: string | null
+          unlocked_materials: string[] | null
           updated_at: string
           user_id: string
         }
@@ -105,10 +381,13 @@ export type Database = {
           created_at?: string
           email: string
           enrolled_program?: string | null
+          enrollment_status?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
           phone?: string | null
+          target_programme?: string | null
+          unlocked_materials?: string[] | null
           updated_at?: string
           user_id: string
         }
@@ -118,12 +397,60 @@ export type Database = {
           created_at?: string
           email?: string
           enrolled_program?: string | null
+          enrollment_status?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
           phone?: string | null
+          target_programme?: string | null
+          unlocked_materials?: string[] | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      student_files: {
+        Row: {
+          class_code: string | null
+          file_path: string
+          id: string
+          kind: string
+          student_id: string
+          title: string | null
+          uploaded_at: string
+        }
+        Insert: {
+          class_code?: string | null
+          file_path: string
+          id?: string
+          kind: string
+          student_id: string
+          title?: string | null
+          uploaded_at?: string
+        }
+        Update: {
+          class_code?: string | null
+          file_path?: string
+          id?: string
+          kind?: string
+          student_id?: string
+          title?: string | null
+          uploaded_at?: string
+        }
+        Relationships: []
+      }
+      student_names: {
+        Row: {
+          display_name: string
+          student_id: string
+        }
+        Insert: {
+          display_name: string
+          student_id: string
+        }
+        Update: {
+          display_name?: string
+          student_id?: string
         }
         Relationships: []
       }
@@ -388,9 +715,47 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      billable_classes: {
+        Row: {
+          billing_month: string | null
+          charge_waived: boolean | null
+          duration_minutes: number | null
+          ends_at: string | null
+          id: string | null
+          kind: string | null
+          starts_at: string | null
+          student_id: string | null
+          topic: string | null
+          waive_reason: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      cancel_class: {
+        Args: { _accept_charge?: boolean; _class_id: string }
+        Returns: undefined
+      }
+      create_invoice: {
+        Args: {
+          _billing_month: string
+          _class_ids: string[]
+          _extra_lines?: Json
+          _hourly_rate: number | null
+          _invoice_date: string
+          _number: string
+          _student_id: string
+          _student_name: string
+        }
+        Returns: string
+      }
+      get_open_times: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -398,6 +763,42 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_admission_student: { Args: never; Returns: boolean }
+      list_homework: {
+        Args: never
+        Returns: {
+          class_code: string
+          email: string | null
+          file_path: string
+          first_name: string | null
+          handed_in_at: string
+          last_name: string | null
+        }[]
+      }
+      next_invoice_number: { Args: { _billing_month: string }; Returns: string }
+      request_class: {
+        Args: {
+          _duration_minutes: number
+          _notes?: string
+          _starts_at: string
+          _topic: string
+        }
+        Returns: string
+      }
+      set_material_access: {
+        Args: { _codes: string[]; _student_id: string; _unlocked: boolean }
+        Returns: string[]
+      }
+      set_student_status: {
+        Args: {
+          _active: boolean
+          _lock_materials?: boolean
+          _programme?: string | null
+          _student_id: string
+        }
+        Returns: undefined
+      }
+      void_invoice: { Args: { _invoice_id: string }; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "tutor" | "student"
